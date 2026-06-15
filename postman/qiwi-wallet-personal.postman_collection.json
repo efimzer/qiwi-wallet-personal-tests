@@ -1,0 +1,336 @@
+{
+  "info": {
+    "name": "QIWI Wallet Personal API",
+    "_postman_id": "61be55cc-8cf8-4f6d-a1a9-8f7c6c645111",
+    "description": "Test task collection for QIWI Wallet Personal API.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!pm.environment.get('token')) {",
+          "  throw new Error('token is required');",
+          "}",
+          "",
+          "if (!pm.environment.get('wallet')) {",
+          "  throw new Error('wallet is required');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Payment history is available",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payment-history/v2/persons/{{wallet}}/payments?rows=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payment-history",
+                "v2",
+                "persons",
+                "{{wallet}}",
+                "payments"
+              ],
+              "query": [
+                {
+                  "key": "rows",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('payment history response has documented fields', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.data).to.be.an('array');",
+                  "  pm.expect(json).to.have.property('nextTxnId');",
+                  "  pm.expect(json).to.have.property('nextTxnDate');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Negative",
+      "item": [
+        {
+          "name": "Payment history without auth",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payment-history/v2/persons/{{wallet}}/payments?rows=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payment-history",
+                "v2",
+                "persons",
+                "{{wallet}}",
+                "payments"
+              ],
+              "query": [
+                {
+                  "key": "rows",
+                  "value": "1"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('request is rejected without auth', function () {",
+                  "  pm.expect([401, 403]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Balance",
+      "item": [
+        {
+          "name": "RUB wallet balance is positive",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/funding-sources/v2/persons/{{wallet}}/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "funding-sources",
+                "v2",
+                "persons",
+                "{{wallet}}",
+                "accounts"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('qw_wallet_rub balance is greater than zero', function () {",
+                  "  const json = pm.response.json();",
+                  "  const account = json.accounts.find(item => item.alias === 'qw_wallet_rub');",
+                  "  pm.expect(account, 'RUB wallet account').to.exist;",
+                  "  pm.expect(account.hasBalance).to.eql(true);",
+                  "  pm.expect(account.balance.currency).to.eql(643);",
+                  "  pm.expect(account.balance.amount).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Payments",
+      "item": [
+        {
+          "name": "Create P2P payment for 1 RUB",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.environment.get('allowRealPayment') !== 'true') {",
+                  "  throw new Error('Set allowRealPayment=true to run payment request');",
+                  "}",
+                  "",
+                  "if (!pm.environment.get('recipientWallet')) {",
+                  "  throw new Error('recipientWallet is required');",
+                  "}",
+                  "",
+                  "pm.environment.set('paymentId', 'aqa-' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('payment is accepted', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.id).to.eql(pm.environment.get('paymentId'));",
+                  "  pm.expect(json.sum.amount).to.eql(1);",
+                  "  pm.expect(json.sum.currency).to.eql('643');",
+                  "  pm.expect(json.fields.account).to.eql(pm.environment.get('recipientWallet'));",
+                  "  pm.expect(json.transaction.state.code).to.eql('Accepted');",
+                  "  pm.environment.set('transactionId', json.transaction.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{paymentId}}\",\n  \"sum\": {\n    \"amount\": 1.00,\n    \"currency\": \"643\"\n  },\n  \"paymentMethod\": {\n    \"type\": \"Account\",\n    \"accountId\": \"643\"\n  },\n  \"comment\": \"AQA test payment\",\n  \"fields\": {\n    \"account\": \"{{recipientWallet}}\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/sinap/api/v2/terms/99/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "sinap",
+                "api",
+                "v2",
+                "terms",
+                "99",
+                "payments"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Check payment transaction",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/payment-history/v2/transactions/{{transactionId}}?type=OUT",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "payment-history",
+                "v2",
+                "transactions",
+                "{{transactionId}}"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "OUT"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!pm.environment.get('transactionId')) {",
+                  "  throw new Error('transactionId is required');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('transaction has documented status', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(String(json.txnId)).to.eql(pm.environment.get('transactionId'));",
+                  "  pm.expect(['WAITING', 'SUCCESS', 'ERROR']).to.include(json.status);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
